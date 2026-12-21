@@ -229,6 +229,33 @@ dynamic allocation check still passes without it: either use Spark 3.5 or later 
 enable Spark shuffle decommissioning as described above. Otherwise, for example on Spark 3.4 without
 an external shuffle service or shuffle decommissioning, Spark rejects dynamic allocation at startup.
 
+### Use Curvine for Spark shuffle storage
+
+To try Curvine through the HDFS tier, install the Curvine Hadoop client
+(`curvine-hadoop-*-client.jar` and its matching JNI library) on the master,
+workers, Spark driver and executors. The worker writes the partition files,
+executors read them directly and the master cleans up expired applications.
+Use a dedicated directory on Curvine and omit `celeborn.worker.storage.dirs`
+for a remote-only deployment.
+
+Set these properties in `celeborn-defaults.conf` on the master and workers.
+
+```properties
+celeborn.storage.availableTypes HDFS
+celeborn.storage.hdfs.dir cv://default/celeborn
+celeborn.hadoop.fs.cv.impl io.curvine.CurvineFileSystem
+celeborn.hadoop.fs.cv.default.master_addrs <curvine-master>:8995
+```
+
+Add the same four properties to the Spark configuration with a `spark.`
+prefix, for example `spark.celeborn.hadoop.fs.cv.default.master_addrs`.
+The authority `default` is a Curvine cluster alias and must match the name
+in the address key. Use the Curvine master's reachable address on every host.
+For a single-worker test, set `spark.celeborn.client.push.replicate.enabled=false`.
+Disable fallback with
+`spark.celeborn.client.spark.shuffle.fallback.policy=NEVER` and check for
+nonempty partition files and their indexes on Curvine during the job.
+
 ## Deploy Flink client
 
 **Important: Only Flink batch jobs are supported for now. Due to the Shuffle Service in Flink is cluster-granularity, if you want to use Celeborn in a session cluster, it will not be able to submit both streaming and batch job to the same cluster. We plan to get rid of this restriction for Hybrid Shuffle mode in a future release.**

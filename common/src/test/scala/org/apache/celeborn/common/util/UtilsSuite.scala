@@ -302,6 +302,25 @@ class UtilsSuite extends CelebornFunSuite {
     assert(resp.getMessage == respTrans.getMessage)
   }
 
+  test("preserve Curvine cluster authority and Hadoop settings for remote shuffle files") {
+    val root = "cv://default/celeborn"
+    val conf = new CelebornConf(false)
+      .set("celeborn.storage.availableTypes", "HDFS")
+      .set("celeborn.storage.hdfs.dir", root)
+      .set("celeborn.hadoop.fs.cv.impl", "io.curvine.CurvineFileSystem")
+      .set("celeborn.hadoop.fs.cv.default.master_addrs", "localhost:8995")
+
+    assert(conf.remoteStorageDirs.contains(Set(StorageInfo.Type.HDFS -> root)))
+    val file = new org.apache.hadoop.fs.Path(conf.hdfsDir, "app/1/0-0-0").toString
+    assert(file == s"$root/app/1/0-0-0")
+    assert(Utils.isHdfsPath(file))
+    assert(Utils.isHdfsPath(Utils.getIndexFilePath(file)))
+
+    val hadoopConf = CelebornHadoopUtils.newConfiguration(conf)
+    assert(hadoopConf.get("fs.cv.impl") == "io.curvine.CurvineFileSystem")
+    assert(hadoopConf.get("fs.cv.default.master_addrs") == "localhost:8995")
+  }
+
   test("validate HDFS compatible fs path") {
     val hdfsPath = "hdfs://xxx:9000/xxxx/xx-xx/x-x-x"
     val simpleHdfsPath = "hdfs:///xxxx/xx-xx/x-x-x"
